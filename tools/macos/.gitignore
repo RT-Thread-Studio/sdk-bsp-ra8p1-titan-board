@@ -1,0 +1,8 @@
+# Local-only configuration and generated links
+/config/local.env
+/config/packs/
+/.venv/
+/toolchains/
+# Python / test caches
+__pycache__/
+*.pyc
