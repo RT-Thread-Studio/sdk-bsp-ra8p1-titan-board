@@ -18,6 +18,8 @@ $ sdk-bsp-ra8p1-titan-board
 │   ├── ra8p1-datasheet.pdf
 │   ├── ra8p1-users-manual.pdf
 │   ├── Titan_Board_schematic.pdf
+│   ├── macOS-development.md
+│   ├── sdk-example-build-matrix.md
 │   └── source
 ├── figures
 ├── libraries
@@ -58,6 +60,8 @@ $ sdk-bsp-ra8p1-titan-board
 │   ├── Titan_Openmv
 │   ├── Titan_npu_ai_face_detection
 │   └── Titan_template
+├── tools
+│   └── macos
 ├── README.md
 ├── README_zh.md
 └── sdk-bsp-ra8p1-titan-board.yaml
@@ -68,6 +72,7 @@ $ sdk-bsp-ra8p1-titan-board
 - `libraries` : General peripheral drivers for Titan Board.
 - `project`: Example project folder.
 - `rt-thread`:  Source code of RT-Thread.
+- `tools/macos`: native Apple Silicon macOS command-line toolkit and documentation.
 
 ## Usage
 
@@ -84,3 +89,48 @@ $ sdk-bsp-ra8p1-titan-board
 3. Compile and download the project:
 
 <img src="figures/image-20250820093329972.png" alt="image-20250820093329972" style="zoom: 200%;" />
+
+
+## macOS Development (Apple Silicon)
+
+Besides RT-Thread Studio, the repository provides a native macOS command-line toolkit at
+`tools/macos/tb` for project creation, build/clean, probe checks, flashing, GDB debugging and
+serial keepalive. The Windows / RT-Thread Studio workflow is unchanged.
+
+### Quick start
+
+```bash
+# from the SDK repository root
+cp tools/macos/config/local.env.example tools/macos/config/local.env
+# edit local.env; PYOCD_PACK is required for doctor/flash/debug
+
+./tools/macos/tb doctor
+./tools/macos/tb setup
+./tools/macos/tb new Blink --from Titan_basic_blink_led
+./tools/macos/tb build -p Blink -j8 -s
+./tools/macos/tb clean -p Blink -- --dry-run
+```
+
+- Requirements: Python 3.9+, SCons, pyOCD and the Arm GNU Toolchain; install them under
+  `tools/macos/.venv` and `tools/macos/toolchains`, or provide them on `PATH`.
+- Flashing/debugging requires an explicit `--target r7ka8p1jf` or `r7ka8p1kf`; use
+  `--probe <UID>` when multiple boards are connected. Only TitanBoard
+  `RA4M2 CMSIS-DAP Probe` probes are accepted.
+- `tb build` and `tb clean` share a project safety gate: unadapted SDK examples
+  (without an active `variant_dir`; commented-out lines do not count) and options that
+  change the effective project directory/SConstruct (`-C`, `-f`, `-D`, `-u`, `-U`,
+  including via `SCONSFLAGS`) are refused with exit code 2. Arguments follow SCons
+  order (`SCONSFLAGS` first, then argv; `--` ends only what follows it), so a trailing
+  `--` cannot hide an environment override. Create an adapted copy with `tb new`.
+  `tb clean` preserves firmware for failed, dry-run, informational/interactive and
+  targeted partial cleans. Variable assignments such as `DEBUG=1` are not targets;
+  successful ordinary full cleans remove stale firmware even when no objects remain.
+  Automatic serial selection fails immediately on ambiguity; specify `--probe <UID>`
+  or `--port <DEV>`.
+  For devices with an explicit USB serial number, UID selection requires an exact
+  (case-insensitive) match; if a `--probe` UID cannot be confirmed because the device
+  has no serial, `tb serial` asks for `--port <DEV>` while `tb hold` points to
+  `tb serial --port <DEV>` or a fixed USB serial.
+- See [tools/macos/README.md](tools/macos/README.md) for usage and
+  [docs/macOS-development.md](docs/macOS-development.md) for hardware, probe, serial and
+  troubleshooting notes.

@@ -20,6 +20,8 @@ $ sdk-bsp-ra8p1-titan-board
 │   ├── ra8p1-datasheet.pdf
 │   ├── ra8p1-users-manual.pdf
 │   ├── Titan_Board_schematic.pdf
+│   ├── macOS-development.md
+│   ├── sdk-example-build-matrix.md
 │   └── source
 ├── figures
 ├── libraries
@@ -60,6 +62,8 @@ $ sdk-bsp-ra8p1-titan-board
 │   ├── Titan_Openmv
 │   ├── Titan_npu_ai_face_detection
 │   └── Titan_template
+├── tools
+│   └── macos
 ├── README.md
 ├── README_zh.md
 └── sdk-bsp-ra8p1-titan-board.yaml
@@ -70,6 +74,7 @@ $ sdk-bsp-ra8p1-titan-board
 - libraries ：Titan Board 通用外设驱动
 - project：示例工程文件夹
 - rt-thread： rt-thread 源码
+- tools/macos：Apple Silicon macOS 原生命令行工具链与文档
 
 ## 使用方式
 
@@ -86,3 +91,41 @@ $ sdk-bsp-ra8p1-titan-board
 3. 进行工程的编译和下载：
 
 <img src="figures/image-20250820093329972.png" alt="image-20250820093329972" style="zoom: 200%;" />
+
+
+## macOS 开发方式（Apple Silicon）
+
+除 RT-Thread Studio 外，仓库还提供原生 macOS 命令行工具链 `tools/macos/tb`，支持
+工程创建/构建/清理、探针检查、烧录、GDB 调试与串口保活。Windows 与 RT-Thread Studio
+开发流程保持不变。
+
+### 快速开始
+
+```bash
+# 在仓库根目录执行
+cp tools/macos/config/local.env.example tools/macos/config/local.env
+# 按需编辑 local.env；doctor/flash/debug 需要设置 PYOCD_PACK
+
+./tools/macos/tb doctor
+./tools/macos/tb setup
+./tools/macos/tb new Blink --from Titan_basic_blink_led
+./tools/macos/tb build -p Blink -j8 -s
+./tools/macos/tb clean -p Blink -- --dry-run
+```
+
+- 依赖：Python 3.9+、SCons、pyOCD 与 Arm GNU Toolchain；可安装到
+  `tools/macos/.venv`、`tools/macos/toolchains`，或直接使用 `PATH`。
+- 烧录/调试必须显式指定 `--target r7ka8p1jf` 或 `r7ka8p1kf`；多块板用
+  `--probe <UID>`。工具只接受 TitanBoard 的 `RA4M2 CMSIS-DAP Probe`。
+- `tb build` 与 `tb clean` 共用工程安全检查：未适配（无有效 `variant_dir`，注释中
+  的不算）的 SDK 原始示例，以及 `-C`、`-f`、`-D`、`-u`、`-U` 等改变实际工程目录/
+  SConstruct 的参数（包括 `SCONSFLAGS`）都会以退出码 2 被拒绝；请用 `tb new`
+  创建适配后的副本。参数按 SCons 实际顺序解析（`SCONSFLAGS` 先于 argv；`--` 只
+  终止其后的选项），末尾 `--` 不能隐藏环境覆盖。`tb clean` 识别 `SCONSFLAGS` 中的
+  预演参数，查询、交互、失败及局部清理均保留固件。SCons 变量赋值（如
+  `DEBUG=1`）不视为目标；成功的普通完整清理即使无对象可删也会删除残留固件。
+  自动串口选择检测到多板歧义时立即失败，请明确指定 `--probe <UID>` 或 `--port <DEV>`。设备有明确 USB 序列号时
+  UID 必须完全匹配（大小写不敏感）；无序列号时显式 `--probe` 无法确认身份会报错，
+  `tb serial` 提示 `--port <DEV>`，`tb hold` 提示改用 `tb serial --port <DEV>`。
+- 使用说明见 [tools/macos/README_zh.md](tools/macos/README_zh.md)；硬件、探针、串口
+  与排障见 [docs/macOS-development.md](docs/macOS-development.md)。
